@@ -151,6 +151,14 @@ export async function runGatewayLoop(params: {
     }, forceExitMs);
 
     void (async () => {
+      // Release the lock FIRST so a replacement process can start immediately.
+      // Graceful shutdown continues in parallel — the lock should not block restarts.
+      try {
+        await lock?.release();
+      } catch (err) {
+        gatewayLog.warn(`lock release failed during ${signal}: ${String(err)}`);
+      }
+
       try {
         // On restart, wait for in-flight agent turns to finish before
         // tearing down the server so buffered messages are delivered.
